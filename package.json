@@ -11,6 +11,6 @@
     "check": "node tools/check.mjs"
   },
   "engines": {
-    "node": ">=22"
+    "node": "22.x"
   }
 }
