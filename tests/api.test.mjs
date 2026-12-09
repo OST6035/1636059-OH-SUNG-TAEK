@@ -155,14 +155,17 @@ test('Gemini: 첫 모델이 503(붐빔)이면 다음 모델로 넘어간다', as
     }
     const model = u.split('/models/')[1].split(':')[0];
     used.push(model);
-    if (model === 'gemini-9-flash') return new Response('{"error":{"code":503,"message":"high demand"}}', { status: 503 });
+    if (model === process.env.BUSY_MODEL) return new Response('{"error":{"code":503,"message":"high demand"}}', { status: 503 });
     return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: '{"answer":"네","cites":["S1"]}' }] } }] }), { status: 200 });
   };
   try {
+    process.env.BUSY_MODEL = 'gemini-9-flash-lite';
     const r = await call(chat, { body: { q: '현수막 지정게시대' } });
     assert.equal(r.json.engine.mode, 'AI');
-    assert.deepEqual(used, ['gemini-9-flash', 'gemini-9-flash-lite']);
-    assert.equal(r.json.engine.model, 'gemini-9-flash-lite');
+    // lite 가 먼저 → 붐빔(503) → 한 번 재시도 → 다음 후보 flash
+    assert.deepEqual(used, ['gemini-9-flash-lite', 'gemini-9-flash-lite', 'gemini-9-flash']);
+    assert.equal(r.json.engine.model, 'gemini-9-flash');
+    delete process.env.BUSY_MODEL;
   } finally {
     globalThis.fetch = original;
     clearKeys();

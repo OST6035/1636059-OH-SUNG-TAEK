@@ -4,7 +4,7 @@
 // 외부 패키지 없이 fetch 만 쓴다(Node 20+).
 import { env } from './http.js';
 
-export const TIMEOUT_MS = 20_000;
+export const TIMEOUT_MS = 25_000;
 const modelCache = {};
 
 export class AIError extends Error {
@@ -84,25 +84,40 @@ async function geminiCandidates(key) {
     .map((m) => m.name.replace(/^models\//, ''))
     .filter((id) => /^gemini/.test(id) && !/image|tts|embedding|aqa|live|audio|native|thinking-exp|robotics|computer-use/i.test(id))
     .sort((a, b) => b.localeCompare(a, 'en', { numeric: true }));
-  const score = (id) => (/flash/.test(id) ? 0 : 10) + (/lite/.test(id) ? 2 : 0) + (/preview|exp/.test(id) ? 4 : 0) + (/latest/.test(id) ? 1 : 0);
+  // 짧은 JSON·사진 판독에는 빠른 flash-lite 가 충분하고 덜 붐빈다 → lite 우선, 그다음 flash, 미리보기·pro 는 뒤로
+  const score = (id) => (/flash/.test(id) ? 0 : 10) + (/lite/.test(id) ? 0 : 2) + (/preview|exp/.test(id) ? 4 : 0) + (/latest/.test(id) ? 1 : 0);
   const list = ids.sort((a, b) => score(a) - score(b)).slice(0, 4);
   if (!list.length) throw new AIError('모델 없음', '사용할 수 있는 Gemini 모델이 없음');
   return (modelCache.geminiList = list);
 }
 
 async function callGemini(key, args) {
-  const models = await geminiCandidates(key);
-  let last;
-  for (const model of models) {
+  const listed = await geminiCandidates(key);
+  // 목록 모델이 모두 붐빌 때를 대비해 Google 이 제공하는 「최신 별칭」도 뒤에 붙인다
+  const models = [...new Set([...listed, ...(env('GEMINI_MODEL') ? [] : ['gemini-flash-lite-latest', 'gemini-flash-latest'])])].slice(0, 5);
+  const fails = [];
+  const started = Date.now();
+  for (let i = 0; i < models.length; i++) {
+    if (Date.now() - started > 30_000) break; // 서버 함수 제한 시간(60초) 안에 끝내기 위해
+    const model = models[i];
     try {
       return await callGeminiModel(key, model, args);
     } catch (e) {
-      last = e;
+      fails.push(`${model} ${e.reason}`);
       if (!['과부하', '사용량 초과', '모델 없음', '시간 초과'].includes(e.reason)) throw e;
-      if (e.reason === '모델 없음') modelCache.geminiList = null;
+      if (i === 0 && e.reason === '과부하') {
+        await new Promise((r) => setTimeout(r, 1200)); // 붐빔은 잠깐 뒤 풀리는 경우가 많아 첫 모델은 한 번 더
+        try {
+          return await callGeminiModel(key, model, args);
+        } catch (e2) {
+          fails.push(`${model}(재시도) ${e2.reason}`);
+        }
+      }
     }
   }
-  throw last;
+  const reasons = fails.map((f) => f.split(' ').pop());
+  const reason = reasons.every((r) => r === '과부하') ? '과부하' : reasons.includes('사용량 초과') ? '사용량 초과' : reasons[reasons.length - 1];
+  throw new AIError(reason, `모든 모델 실패: ${fails.join(', ')}`);
 }
 
 async function callGeminiModel(key, model, { system, user, image }) {
@@ -244,6 +259,17 @@ export async function callAI({ system, user, image = null, validate = (x) => x }
     }
   }
   return { ok: false, tried };
+}
+
+// 진단용: 시도할 Gemini 모델 후보(이름만)
+export async function geminiPlan() {
+  const key = env('GEMINI_API_KEY');
+  if (!key) return [];
+  try {
+    return await geminiCandidates(key);
+  } catch (e) {
+    return [`목록 조회 실패: ${e.reason}`];
+  }
 }
 
 // 시험용: 모델 목록 기억을 비운다
