@@ -101,6 +101,7 @@ function renderAiResult(target) {
       <span class="engine-tag ${a.engine && a.engine.mode === 'AI' ? 'engine-ai' : 'engine-sim'}">${escapeHtml(engineLabel(a.engine))}</span>
     </div>
     <div class="ai-meta">입력: ${escapeHtml((a.engine && a.engine.input) || '-')} · 설치 위치: ${escapeHtml(a.placement || '-')} · 분석 ${escapeHtml(a.at || '')}</div>
+    ${a.engine && a.engine.mode !== 'AI' && engineReasons(a.engine) ? `<div class="ai-meta ai-fail">AI 연결 실패 이유: ${escapeHtml(engineReasons(a.engine))}</div>` : ''}
     ${flags ? `<ul class="ai-list">${flags}</ul>` : ''}
     ${reasons ? `<div class="ai-sub">판단 이유</div><ul class="ai-list">${reasons}</ul>` : ''}
     ${steps ? `<div class="ai-sub">과태료 초안 산정(서버 규칙표 · 시연 기준)</div><ul class="ai-list">${steps}</ul>` : ''}

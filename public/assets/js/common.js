@@ -45,6 +45,12 @@ async function api(path, body, { method = body ? 'POST' : 'GET', timeout = 40000
 }
 
 // 엔진 표시 문구 — 화면 곳곳의 작은 배지에 「누가 답했는지」를 보여 준다(투명성)
+// AI 가 실패한 이유를 짧게(예: "Gemini: 승인 안 됨 · Groq: 키 없음")
+function engineReasons(engine) {
+  if (!engine || !Array.isArray(engine.tried) || !engine.tried.length) return '';
+  return engine.tried.map((t) => `${t.provider}: ${t.reason}${t.detail ? ' (' + String(t.detail).slice(0, 90) + ')' : ''}`).join(' · ');
+}
+
 function engineLabel(engine) {
   if (!engine) return '브라우저 시연';
   if (engine.mode === 'AI') return `AI · ${engine.provider}${engine.model ? ' (' + engine.model + ')' : ''}`;

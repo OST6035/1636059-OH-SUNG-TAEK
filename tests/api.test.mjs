@@ -115,3 +115,26 @@ test('GET 으로 분석 요청하면 405', async () => {
   const r = await call(analyze, { method: 'GET' });
   assert.equal(r.status, 405);
 });
+
+test('Gemini: 헤더 방식이 401 이면 ?key= 방식으로 재시도하고, 오류에 키가 남지 않는다', async () => {
+  clearKeys();
+  process.env.GEMINI_API_KEY = 'AQ.secret';
+  const original = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    const u = String(url);
+    const viaHeader = init.headers && init.headers['x-goog-api-key'];
+    if (viaHeader) return new Response('{"error":{"code":401}}', { status: 401 });
+    if (u.includes('/models?')) return new Response(JSON.stringify({ models: [{ name: 'models/gemini-9.9-flash', supportedGenerationMethods: ['generateContent'] }] }), { status: 200 });
+    return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: '{"answer":"네","cites":["S1"]}' }] } }] }), { status: 200 });
+  };
+  try {
+    const r = await call(chat, { body: { q: '현수막 지정게시대' } });
+    assert.equal(r.json.engine.mode, 'AI');
+    globalThis.fetch = async () => new Response('bad key=AQ.secret', { status: 401 });
+    const s = await call(status, { method: 'GET', body: undefined });
+    assert.ok(!JSON.stringify(s.json).includes('AQ.secret'));
+  } finally {
+    globalThis.fetch = original;
+    clearKeys();
+  }
+});

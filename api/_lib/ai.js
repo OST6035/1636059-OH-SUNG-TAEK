@@ -30,7 +30,7 @@ async function httpJson(url, init = {}) {
     throw new AIError('오류', `연결 실패: ${e.message}`);
   }
   const text = await res.text();
-  if (!res.ok) throw new AIError(reasonFromStatus(res.status), `HTTP ${res.status} ${text.slice(0, 160)}`);
+  if (!res.ok) throw new AIError(reasonFromStatus(res.status), `HTTP ${res.status} ${text.replace(/key=[^&\s"]+/g, 'key=***').slice(0, 220)}`);
   try {
     return JSON.parse(text);
   } catch {
@@ -55,10 +55,29 @@ export { splitDataUrl };
 
 // ── Gemini ─────────────────────────────────────────────
 const GEMINI_PREF = [/^gemini-[\d.]+-flash$/, /^gemini-[\d.]+-flash(?!-lite)/, /flash/, /gemini/];
+// 키 전달 방식: 기본은 x-goog-api-key 헤더. 새 형식(AQ.) 키가 헤더로 거절되면 ?key= 방식으로 한 번 더 시도하고, 성공한 방식을 기억한다.
+let geminiAuth = 'header';
+async function geminiFetch(url, init, key) {
+  const withAuth = (mode) => {
+    if (mode === 'header') return [url, { ...init, headers: { ...(init.headers || {}), 'x-goog-api-key': key } }];
+    const u = url + (url.includes('?') ? '&' : '?') + 'key=' + encodeURIComponent(key);
+    return [u, init];
+  };
+  try {
+    return await httpJson(...withAuth(geminiAuth));
+  } catch (e) {
+    if (e.reason !== '승인 안 됨' && !/HTTP 400/.test(e.message)) throw e;
+    const other = geminiAuth === 'header' ? 'query' : 'header';
+    const r = await httpJson(...withAuth(other));
+    geminiAuth = other;
+    return r;
+  }
+}
+
 async function geminiModel(key, refresh) {
   if (env('GEMINI_MODEL')) return env('GEMINI_MODEL');
   if (modelCache.gemini && !refresh) return modelCache.gemini;
-  const data = await httpJson('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': key } });
+  const data = await geminiFetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', {}, key);
   const ids = (data.models || [])
     .filter((m) => (m.supportedGenerationMethods || []).includes('generateContent'))
     .map((m) => m.name.replace(/^models\//, ''))
@@ -73,15 +92,15 @@ async function callGemini(key, { system, user, image }, retried = false) {
   const parts = [{ text: user }];
   if (image) parts.unshift({ inline_data: { mime_type: image.mime, data: image.data } });
   try {
-    const data = await httpJson(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    const data = await geminiFetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: 'POST',
-      headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] },
         contents: [{ role: 'user', parts }],
         generationConfig: { temperature: 0.2, responseMimeType: 'application/json' },
       }),
-    });
+    }, key);
     const text = (data.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
     if (!text) throw new AIError('오류', `빈 응답(${data.candidates?.[0]?.finishReason ?? data.promptFeedback?.blockReason ?? '이유 없음'})`);
     return { text, model };

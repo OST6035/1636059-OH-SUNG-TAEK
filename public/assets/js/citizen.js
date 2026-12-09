@@ -12,7 +12,7 @@ function renderChat() {
         <div class="msg-bubble">
           <div>${escapeHtml(msg.text)}</div>
           ${cites ? `<div class="msg-ref">근거: ${cites}</div>` : ''}
-          ${msg.engine ? `<div class="msg-engine">${escapeHtml(engineLabel(msg.engine))}</div>` : ''}
+          ${msg.engine ? `<div class="msg-engine">${escapeHtml(engineLabel(msg.engine))}${msg.engine.mode !== 'AI' && engineReasons(msg.engine) ? ' — ' + escapeHtml(engineReasons(msg.engine)) : ''}</div>` : ''}
         </div>
       </div>`;
     })
