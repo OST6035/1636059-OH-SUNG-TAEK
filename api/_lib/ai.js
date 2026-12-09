@@ -18,6 +18,7 @@ function reasonFromStatus(s) {
   if (s === 401 || s === 403) return '승인 안 됨';
   if (s === 404) return '모델 없음';
   if (s === 429) return '사용량 초과';
+  if (s === 500 || s === 502 || s === 503 || s === 504) return '과부하';
   return '오류';
 }
 
@@ -54,7 +55,6 @@ function splitDataUrl(dataUrl) {
 export { splitDataUrl };
 
 // ── Gemini ─────────────────────────────────────────────
-const GEMINI_PREF = [/^gemini-[\d.]+-flash$/, /^gemini-[\d.]+-flash(?!-lite)/, /flash/, /gemini/];
 // 키 전달 방식: 기본은 x-goog-api-key 헤더. 새 형식(AQ.) 키가 헤더로 거절되면 ?key= 방식으로 한 번 더 시도하고, 성공한 방식을 기억한다.
 let geminiAuth = 'header';
 async function geminiFetch(url, init, key) {
@@ -74,21 +74,38 @@ async function geminiFetch(url, init, key) {
   }
 }
 
-async function geminiModel(key, refresh) {
-  if (env('GEMINI_MODEL')) return env('GEMINI_MODEL');
-  if (modelCache.gemini && !refresh) return modelCache.gemini;
+// 쓸 수 있는 Gemini 모델 후보를 순서대로(정식 flash → 미리보기 flash → 그 밖). 한 모델이 붐비면(503) 다음 후보로 넘어간다.
+async function geminiCandidates(key) {
+  if (env('GEMINI_MODEL')) return [env('GEMINI_MODEL')];
+  if (modelCache.geminiList) return modelCache.geminiList;
   const data = await geminiFetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', {}, key);
   const ids = (data.models || [])
     .filter((m) => (m.supportedGenerationMethods || []).includes('generateContent'))
     .map((m) => m.name.replace(/^models\//, ''))
-    .filter((id) => !/image|tts|embedding|aqa|live|audio|preview-native|thinking-exp/i.test(id))
+    .filter((id) => /^gemini/.test(id) && !/image|tts|embedding|aqa|live|audio|native|thinking-exp|robotics|computer-use/i.test(id))
     .sort((a, b) => b.localeCompare(a, 'en', { numeric: true }));
-  const model = pick(ids, GEMINI_PREF);
-  if (!model) throw new AIError('모델 없음', '사용할 수 있는 Gemini 모델이 없음');
-  return (modelCache.gemini = model);
+  const score = (id) => (/flash/.test(id) ? 0 : 10) + (/lite/.test(id) ? 2 : 0) + (/preview|exp/.test(id) ? 4 : 0) + (/latest/.test(id) ? 1 : 0);
+  const list = ids.sort((a, b) => score(a) - score(b)).slice(0, 4);
+  if (!list.length) throw new AIError('모델 없음', '사용할 수 있는 Gemini 모델이 없음');
+  return (modelCache.geminiList = list);
 }
-async function callGemini(key, { system, user, image }, retried = false) {
-  const model = await geminiModel(key, retried);
+
+async function callGemini(key, args) {
+  const models = await geminiCandidates(key);
+  let last;
+  for (const model of models) {
+    try {
+      return await callGeminiModel(key, model, args);
+    } catch (e) {
+      last = e;
+      if (!['과부하', '사용량 초과', '모델 없음', '시간 초과'].includes(e.reason)) throw e;
+      if (e.reason === '모델 없음') modelCache.geminiList = null;
+    }
+  }
+  throw last;
+}
+
+async function callGeminiModel(key, model, { system, user, image }) {
   const parts = [{ text: user }];
   if (image) parts.unshift({ inline_data: { mime_type: image.mime, data: image.data } });
   try {
@@ -105,7 +122,7 @@ async function callGemini(key, { system, user, image }, retried = false) {
     if (!text) throw new AIError('오류', `빈 응답(${data.candidates?.[0]?.finishReason ?? data.promptFeedback?.blockReason ?? '이유 없음'})`);
     return { text, model };
   } catch (e) {
-    if (e.reason === '모델 없음' && !retried && !env('GEMINI_MODEL')) return callGemini(key, { system, user, image }, true);
+    e.message = `${model}: ${e.message}`;
     throw e;
   }
 }
@@ -227,4 +244,9 @@ export async function callAI({ system, user, image = null, validate = (x) => x }
     }
   }
   return { ok: false, tried };
+}
+
+// 시험용: 모델 목록 기억을 비운다
+export function resetModelCache() {
+  for (const k of Object.keys(modelCache)) delete modelCache[k];
 }

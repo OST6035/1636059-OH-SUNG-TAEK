@@ -7,9 +7,13 @@ import chat from '../api/chat.js';
 import route from '../api/route.js';
 import autocall from '../api/autocall.js';
 import status from '../api/status.js';
+import { resetModelCache } from '../api/_lib/ai.js';
 
 const KEYS = ['GEMINI_API_KEY', 'GROQ_API_KEY', 'CLAUDE_API_KEY', 'GEMINI_MODEL', 'AI_ORDER'];
-const clearKeys = () => KEYS.forEach((k) => delete process.env[k]);
+const clearKeys = () => {
+  KEYS.forEach((k) => delete process.env[k]);
+  resetModelCache();
+};
 
 const SAMPLE = { district: '병점동', address: '화성시 병점동 000-0', adType: '입간판', extractedText: '집중관리반 모집', advertiser: '가상독서실', phone: '010-0000-7788', detectedAt: '2026-12-02 14:00', confidence: 93.9 };
 
@@ -133,6 +137,32 @@ test('Gemini: 헤더 방식이 401 이면 ?key= 방식으로 재시도하고, �
     globalThis.fetch = async () => new Response('bad key=AQ.secret', { status: 401 });
     const s = await call(status, { method: 'GET', body: undefined });
     assert.ok(!JSON.stringify(s.json).includes('AQ.secret'));
+  } finally {
+    globalThis.fetch = original;
+    clearKeys();
+  }
+});
+
+test('Gemini: 첫 모델이 503(붐빔)이면 다음 모델로 넘어간다', async () => {
+  clearKeys();
+  process.env.GEMINI_API_KEY = 'k';
+  const original = globalThis.fetch;
+  const used = [];
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    if (u.includes('/models?')) {
+      return new Response(JSON.stringify({ models: ['gemini-9-flash', 'gemini-9-flash-lite', 'gemini-9-pro', 'gemini-embedding-1'].map((n) => ({ name: 'models/' + n, supportedGenerationMethods: ['generateContent'] })) }), { status: 200 });
+    }
+    const model = u.split('/models/')[1].split(':')[0];
+    used.push(model);
+    if (model === 'gemini-9-flash') return new Response('{"error":{"code":503,"message":"high demand"}}', { status: 503 });
+    return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: '{"answer":"네","cites":["S1"]}' }] } }] }), { status: 200 });
+  };
+  try {
+    const r = await call(chat, { body: { q: '현수막 지정게시대' } });
+    assert.equal(r.json.engine.mode, 'AI');
+    assert.deepEqual(used, ['gemini-9-flash', 'gemini-9-flash-lite']);
+    assert.equal(r.json.engine.model, 'gemini-9-flash-lite');
   } finally {
     globalThis.fetch = original;
     clearKeys();
