@@ -1,0 +1,16 @@
+{
+  "name": "hwaseong-smart-ad-guard-ai",
+  "version": "2.0.0",
+  "private": true,
+  "description": "화성특례시 AI 불법 옥외광고물 스마트 단속·관리 시스템 (Smart Ad-Guard AI) — 한성대 AI기반 공공행정프로젝트 캡스톤디자인",
+  "type": "module",
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env server.js",
+    "start": "node server.js",
+    "test": "node --test tests/*.test.mjs",
+    "check": "node tools/check.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

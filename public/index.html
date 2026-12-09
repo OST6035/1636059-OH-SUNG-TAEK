@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>화성특례시 AI 불법 옥외광고물 스마트 단속·관리 시스템 (Smart Ad-Guard AI)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <meta name="description" content="화성특례시 불법 옥외광고물 AI 단속·관리 시스템 캡스톤 프로토타입" />
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="assets/css/style.css" />
+  <link rel="stylesheet" href="assets/css/ai.css" />
+</head>
+<body>
+
+  <!-- 최상단 시연용 모의 기능 및 보안 고지 배너 -->
+  <div class="demo-banner">
+    <div class="demo-banner-inner">
+      <div>
+        <strong>[캡스톤 시연 프로토타입]</strong> 채증 사진 분석·인허가 챗봇·경고 문구는 <strong>서버에서 실제 AI를 호출</strong>하고, 단속 동선은 서버 최적화 알고리즘이 계산합니다. CCTV·드론 수집과 실제 전화 발신은 <strong>모의(Simulation)</strong>이며 모든 데이터는 가상 샘플입니다.
+      </div>
+      <div class="banner-right"><span id="engine-status" class="engine-pill engine-wait">엔진 상태 확인 중…</span><span>🔒 개인정보 가림 · API 키는 서버에만 보관</span></div>
+    </div>
+  </div>
+
+  <!-- 상단 공공행정 시스템 헤더 -->
+  <header class="header">
+    <div class="header-inner">
+      <div class="header-top">
+        <div class="brand">
+          <div class="brand-icon">🛡️</div>
+          <div>
+            <div class="brand-badges">
+              <span class="badge-header-blue">화성특례시 도시경관과 · Smart Ad-Guard AI</span>
+              <span class="badge-header-green">Human-in-the-loop 공무원 최종 통제</span>
+            </div>
+            <h1>화성특례시 AI 불법 옥외광고물 스마트 단속·관리 시스템</h1>
+          </div>
+        </div>
+
+        <!-- 상단 실시간 KPI 요약 -->
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">금일 AI 탐지</div>
+            <div class="kpi-value" id="kpi-total">6건</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label kpi-amber">결재 대기</div>
+            <div class="kpi-value kpi-amber" id="kpi-pending">4건</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label kpi-emerald">처분 승인</div>
+            <div class="kpi-value kpi-emerald" id="kpi-approved">1건</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label kpi-rose">오탐지 환류</div>
+            <div class="kpi-value kpi-rose" id="kpi-rejected">0건</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4대 핵심 모듈 탭 메뉴 -->
+      <nav class="nav-tabs">
+        <button class="tab-btn active" data-tab="dashboard" onclick="switchTab('dashboard')">
+          1. 실시간 탐지·단속 동선
+        </button>
+        <button class="tab-btn" data-tab="inspection" onclick="switchTab('inspection')">
+          2. AI 분석·공무원 최종결재
+        </button>
+        <button class="tab-btn" data-tab="autocall" onclick="switchTab('autocall')">
+          3. 지능형 오토콜 관제
+        </button>
+        <button class="tab-btn" data-tab="citizen" onclick="switchTab('citizen')">
+          4. 소상공인 AI 챗봇·시민신고
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- ==================== TAB 1: 대시보드 & GPS 단속 동선 ==================== -->
+    <section id="tab-dashboard" class="tab-panel active">
+      <div class="card" style="margin-bottom: 18px;">
+        <div class="section-header" style="margin-bottom: 0;">
+          <div>
+            <div class="section-title">
+              <span>화성특례시 전역 불법 옥외광고물 AI 비전 탐지 현황</span>
+              <span class="sim-pill">시연용 모의 CCTV · GPS 데이터</span>
+            </div>
+            <p class="section-desc">
+              신도시 상업지구(동탄·향남·병점 등) CCTV·관용차량 블랙박스·드론 영상에서 탐지된 광고물을 GPS로 지도화하고 단속반 최적 이동 경로를 산출합니다.
+            </p>
+          </div>
+          <div class="filter-group" id="district-filters">
+            <button class="filter-btn active" onclick="setDistrictFilter('전체', this)">전체</button>
+            <button class="filter-btn" onclick="setDistrictFilter('동탄 북광장', this)">동탄 북광장</button>
+            <button class="filter-btn" onclick="setDistrictFilter('향남2지구', this)">향남2지구</button>
+            <button class="filter-btn" onclick="setDistrictFilter('병점동', this)">병점동</button>
+            <button class="filter-btn" onclick="setDistrictFilter('진안동', this)">진안동</button>
+            <button class="filter-btn" onclick="setDistrictFilter('반월동', this)">반월동</button>
+            <button class="filter-btn" onclick="setDistrictFilter('화산동', this)">화산동</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2col-7-5">
+        <!-- 좌측 GPS 지도 및 AI 최적 동선 -->
+        <div class="card">
+          <div class="section-header">
+            <div class="section-title" style="font-size: 14px;">
+              🧭 GPS 기반 불법 광고물 분포 및 단속반 최적 동선 (서버 계산)
+            </div>
+            <span style="font-size: 11px; color: #64748b;">마커 클릭 시 결재 화면 이동</span>
+          </div>
+
+          <div class="map-box" id="gps-map-box">
+            <svg viewBox="0 0 100 100" style="width: 100%; height: 100%;">
+              <defs>
+                <pattern id="grid" width="10" height="10" patternUnits="userSpaceOnUse">
+                  <path d="M 10 0 L 0 0 0 10" fill="none" stroke="#cbd5e1" stroke-width="0.3" />
+                </pattern>
+              </defs>
+              <rect width="100" height="100" fill="url(#grid)" />
+              <path d="M 10,55 Q 25,35 45,32 T 85,15 L 92,48 Q 75,65 55,72 T 15,82 Z" fill="#e2e8f0" fill-opacity="0.5" stroke="#94a3b8" stroke-width="0.6" />
+              <path d="M 15,72 L 46,42 L 55,26 L 74,18" fill="none" stroke="#cbd5e1" stroke-width="2.2" />
+              <path d="M 46,42 L 68,36 L 85,40" fill="none" stroke="#cbd5e1" stroke-width="2.2" />
+              <polyline id="route-line" points="42,52" fill="none" stroke="#2563eb" stroke-width="1.2" stroke-dasharray="2.2,1.5" />
+              <g transform="translate(42, 52)">
+                <circle r="2.6" fill="#0f172a" />
+                <text x="3.5" y="1" font-size="3" font-weight="bold" fill="#0f172a">단속반 출발지(시청)</text>
+              </g>
+            </svg>
+            <div id="map-markers-layer"></div>
+            <div class="map-legend">
+              <div class="legend-items">
+                <span><i class="legend-dot" style="background:#e11d48;"></i>불법 현수막</span>
+                <span><i class="legend-dot" style="background:#f59e0b;"></i>에어라이트</span>
+                <span><i class="legend-dot" style="background:#4f46e5;"></i>불법 입간판</span>
+              </div>
+              <span style="color:#1d4ed8; font-weight:700;" id="route-info">--- 최적 단속 동선 계산 중…</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 우측 실시간 AI 탐지 내역 -->
+        <div class="card">
+          <div class="section-header">
+            <div class="section-title" style="font-size: 14px;">
+              📡 실시간 AI 탐지 내역 (<span id="filtered-count">6</span>건)
+            </div>
+            <span style="font-size: 11px; color: #64748b;">최신 탐지순</span>
+          </div>
+          <div class="case-list" id="case-list-container"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: 현장 단속 AI 분석 & 공무원 최종 결재 ==================== -->
+    <section id="tab-inspection" class="tab-panel">
+      <div class="card" style="margin-bottom: 18px;">
+        <div class="section-header" style="margin-bottom: 0;">
+          <div>
+            <div class="section-title">
+              <span class="badge" style="background:#dbeafe; color:#1e40af;" id="insp-case-id">사건번호 HS-2026-1041</span>
+              <span class="badge status-unreviewed" id="insp-case-status">현재 상태: 미검토</span>
+              <span class="sim-pill" id="analyze-engine-pill">AI 비전·LLM 분석 엔진</span>
+            </div>
+            <p class="section-desc">
+              AI는 광고물 문구 추출 및 과태료 산정 초안만 작성하며, 최종 행정처분은 담당 공무원의 검증과 전자직인 결재를 거쳐야만 확정됩니다.
+            </p>
+          </div>
+          <div>
+            <label style="font-size: 12px; font-weight: 700; margin-right: 6px;">대상 사건 선택:</label>
+            <select id="case-selector" class="form-control" style="width: auto; display: inline-block;" onchange="onSelectCaseDropdown(this.value)"></select>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2col-6-6">
+        <!-- 좌측: 현장 이미지 입력 + 모의 AI 분석 + 공무원 검증/수정 -->
+        <div style="display: flex; flex-direction: column; gap: 16px;">
+          <div class="card">
+            <div class="section-header">
+              <div class="section-title" style="font-size: 14px;">
+                📷 1단계: 현장 채증 이미지 AI 분석
+              </div>
+              <span style="font-size: 11px; color: #b45309; font-weight: 600;">샘플 선택 또는 실제 사진 업로드</span>
+            </div>
+
+            <div class="preset-grid">
+              <button class="preset-btn active" id="preset-btn-0" onclick="choosePreset(0)">샘플 1: 동탄 북광장 불법 분양 현수막</button>
+              <button class="preset-btn" id="preset-btn-1" onclick="choosePreset(1)">샘플 2: 향남2지구 야간 무단 에어라이트</button>
+              <button class="preset-btn" id="preset-btn-2" onclick="choosePreset(2)">샘플 3: 병점역 인근 무신고 입간판</button>
+            </div>
+
+            <div class="vision-preview" id="vision-preview-box">
+              <div class="vision-header">
+                <span>[AI 비전 객체 탐지 영역]</span>
+                <span id="vision-confidence">탐지신뢰도 97.4%</span>
+              </div>
+              <img id="uploaded-photo-preview" class="vision-img" alt="업로드 현장 사진 미리보기" />
+              <div class="vision-bbox">
+                <div style="font-size: 11px; font-weight: 700; color: #fde68a;" id="vision-obj-title">
+                  감지 객체: 에어라이트 (동탄 북광장)
+                </div>
+                <div style="font-size: 14px; font-weight: 800; margin-top: 4px;" id="vision-extracted-text">
+                  “동탄역 초역세권 오피스텔 특별분양 / 잔여세대 선착순”
+                </div>
+                <div style="font-size: 11px; margin-top: 4px; opacity: 0.92;" id="vision-contact-info">
+                  추출 연락처: 010-0000-1001 · 광고주: (주)가상부동산컨설팅 [샘플]
+                </div>
+              </div>
+              <div id="uploaded-file-badge" style="display:none; margin-top:8px; font-size:11px; background:rgba(0,0,0,0.3); padding:2px 8px; border-radius:4px;"></div>
+            </div>
+
+            <div class="action-row">
+              <label class="btn btn-outline" style="cursor: pointer;">
+                <span>📁 현장 사진 업로드 (AI 판독)</span>
+                <input type="file" accept="image/*" style="display: none;" onchange="handlePhotoUpload(event)" />
+              </label>
+
+              <button class="btn btn-primary" id="run-ai-btn" onclick="runAnalysis()">
+                ✨ AI 분석 실행 (OCR + 법령 매핑)
+              </button>
+            </div>
+
+            <div id="ai-result-box" class="ai-result" hidden></div>
+          </div>
+
+          <div class="card">
+            <div class="section-header">
+              <div class="section-title" style="font-size: 14px;">
+                🔍 2단계: 담당 공무원 데이터 검증 및 직접 수정
+              </div>
+              <span style="font-size: 11px; color: #047857; font-weight: 700;">수정 시 공문서 실시간 반영</span>
+            </div>
+
+            <div class="form-grid-2">
+              <div>
+                <label class="form-label">광고주(상호명)</label>
+                <input type="text" class="form-control" id="edit-advertiser" oninput="syncFormToDoc()" />
+              </div>
+              <div>
+                <label class="form-label">광고주 연락처 (비식별 샘플)</label>
+                <input type="text" class="form-control" id="edit-phone" oninput="syncFormToDoc()" />
+              </div>
+              <div>
+                <label class="form-label">위반 광고물 유형</label>
+                <select class="form-control" id="edit-adtype" onchange="syncFormToDoc()">
+                  <option value="현수막">현수막</option>
+                  <option value="에어라이트">에어라이트</option>
+                  <option value="입간판">입간판</option>
+                </select>
+              </div>
+              <div>
+                <label class="form-label">산정 과태료 금액 (원)</label>
+                <input type="number" step="50000" class="form-control" id="edit-fine" oninput="syncFormToDoc()" />
+              </div>
+              <div class="form-full">
+                <label class="form-label">위반 장소</label>
+                <input type="text" class="form-control" id="edit-address" oninput="syncFormToDoc()" />
+              </div>
+              <div class="form-full">
+                <label class="form-label">적용 법령 및 조례 근거</label>
+                <input type="text" class="form-control" id="edit-rule" oninput="syncFormToDoc()" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 우측: 과태료 부과 사전통지서 공문서 + 최종 결재 + 감사 로그 -->
+        <div style="display: flex; flex-direction: column; gap: 16px;">
+          <div class="official-doc">
+            <div class="doc-header">
+              <div>
+                <div style="font-size: 11px; color: #64748b; font-weight: 600;">
+                  화성특례시 공고 제2026-0000호 (시연용 공문서 서식)
+                </div>
+                <div style="font-size: 18px; font-weight: 800; margin-top: 2px;">
+                  불법 옥외광고물 과태료 부과 사전통지서
+                </div>
+              </div>
+              <span class="badge status-unreviewed" id="doc-badge-id">HS-2026-1041</span>
+            </div>
+
+            <table class="doc-table">
+              <tr>
+                <th>처분 대상자(광고주)</th>
+                <td id="doc-advertiser">(주)가상부동산컨설팅 [샘플]</td>
+              </tr>
+              <tr>
+                <th>연락처(채증 추출)</th>
+                <td id="doc-phone">010-0000-1001</td>
+              </tr>
+              <tr>
+                <th>위반 일시 및 장소</th>
+                <td id="doc-datetime-addr">2026-12-02 21:40 / 화성시 반송동 00-0</td>
+              </tr>
+              <tr>
+                <th>위반 광고물 종류</th>
+                <td id="doc-adtype" style="color: #be123c; font-weight: 700;">에어라이트</td>
+              </tr>
+              <tr>
+                <th>법적 처분 근거</th>
+                <td id="doc-rule">옥외광고물법 제3조 및 화성시 조례 제12조</td>
+              </tr>
+              <tr>
+                <th>부과 예정 과태료</th>
+                <td id="doc-fine" style="color: #1e40af; font-weight: 800; font-size: 14px;">금 500,000원정</td>
+              </tr>
+            </table>
+
+            <p class="doc-notice">
+              귀하(귀사)는 위와 같이 「옥외광고물 등의 관리와 옥외광고산업 진흥에 관한 법률」을 위반한 사실이 확인되어 행정절차법 제21조에 따라 과태료 부과 사전통지를 하오니, 의견이 있을 경우 통지일로부터 15일 이내에 의견제출서를 제출하시기 바랍니다.
+            </p>
+
+            <div class="doc-sign-area">
+              <div style="text-align: right;">
+                <div style="font-size: 12px; color: #64748b;">2026년 12월 02일</div>
+                <div style="font-size: 16px; font-weight: 800; letter-spacing: 0.2em; margin-top: 2px;">
+                  화 성 특 례 시 장
+                </div>
+              </div>
+              <div id="doc-stamp-box" class="stamp-placeholder">
+                결재 승인 시<br />직인 날인
+              </div>
+            </div>
+
+            <div id="doc-reject-banner" style="display: none; margin-top: 12px; padding: 10px; border-radius: 8px; background: #fff1f2; border: 1px solid #fecdd3; font-size: 12px; color: #9f1239;"></div>
+
+            <div class="form-grid-2" style="margin-top: 16px;">
+              <button class="btn btn-emerald" onclick="approveCurrentCase()">
+                ✅ 최종 결재 및 행정처분 승인
+              </button>
+              <button class="btn btn-rose" onclick="openRejectModal()">
+                ❌ AI 오탐지 반려 및 학습 환류
+              </button>
+            </div>
+          </div>
+
+          <!-- 감사 추적 로그 -->
+          <div class="card">
+            <div class="section-header" style="margin-bottom: 8px;">
+              <div class="section-title" style="font-size: 13px;">
+                📜 행정 책임성 확보를 위한 감사 추적 로그 (Audit Trail)
+              </div>
+              <span style="font-size: 11px; color: #64748b;">실시간 기록</span>
+            </div>
+            <div class="audit-list" id="audit-log-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: 지능형 오토콜 관제 ==================== -->
+    <section id="tab-autocall" class="tab-panel">
+      <div class="card" style="margin-bottom: 18px;">
+        <div class="section-header" style="margin-bottom: 0;">
+          <div>
+            <div class="section-title">
+              <span>상습 불법 광고주 지능형 자동경고발신(오토콜) 관제 센터</span>
+              <span class="sim-pill">실제 발신 없음 · AI 안내문 생성</span>
+            </div>
+            <p class="section-desc">
+              단순 수거 위주 단속의 한계를 보완하기 위해, AI가 상습 위반 번호의 게시 패턴(주말·야간 집중 시간대)을 분석하여 경고 전화 발신 주기를 자동 최적화합니다.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-3col" id="autocall-grid"></div>
+    </section>
+
+    <!-- ==================== TAB 4: 소상공인 AI 챗봇 & 시민 자율정비 신고 ==================== -->
+    <section id="tab-citizen" class="tab-panel">
+      <div class="grid-2col-7-5">
+        <!-- 좌측: 소상공인 인허가 안내 AI 챗봇 -->
+        <div class="card chat-box">
+          <div class="section-header" style="margin-bottom: 6px; padding-bottom: 10px; border-bottom: 1px solid var(--border);">
+            <div>
+              <div class="section-title" style="font-size: 14px;">
+                🏢 소상공인 옥외광고물 합법 전환 AI 상담 챗봇
+                <span class="sim-pill" id="chat-engine-pill">법령·조례 근거 RAG</span>
+              </div>
+              <p class="section-desc">
+                법령·조례를 몰라 불법 광고물을 설치하는 소상공인을 위해 인허가 절차·규격·수수료를 실시간 안내합니다.
+              </p>
+            </div>
+          </div>
+
+          <div class="chat-suggestions">
+            <button class="chip-btn" onclick="sendChat('현수막 지정게시대 신청 절차 알려줘')">현수막 지정게시대 신청 절차 알려줘</button>
+            <button class="chip-btn" onclick="sendChat('가게 앞 에어라이트나 입간판 설치해도 되나요?')">에어라이트·입간판 설치 기준</button>
+            <button class="chip-btn" onclick="sendChat('벽면 간판 허가 기준과 수수료가 궁금해요')">벽면 간판 허가·수수료 안내</button>
+          </div>
+
+          <div class="chat-messages" id="chat-messages"></div>
+
+          <form class="chat-form" onsubmit="handleChatSubmit(event)">
+            <input type="text" class="form-control" id="chat-input" placeholder="예: 상가 1층 돌출간판 규격 기준을 알려주세요" />
+            <button type="submit" class="btn btn-primary" style="white-space: nowrap;">질문하기</button>
+          </form>
+        </div>
+
+        <!-- 우측: 시민 참여형 불법 광고물 자율정비 모바일 신고 -->
+        <div class="card" style="display: flex; flex-direction: column; justify-content: space-between;">
+          <div>
+            <div class="section-header" style="padding-bottom: 10px; border-bottom: 1px solid var(--border);">
+              <div class="section-title" style="font-size: 14px;">
+                ➕ 시민 참여형 불법 광고물 자율정비 신고
+              </div>
+            </div>
+            <p class="section-desc" style="margin-bottom: 14px; line-height: 1.55;">
+              시민이 보행 안전을 위협하는 불법 광고물을 신고하면, 접수 즉시 <strong>[1. 실시간 탐지 지도]</strong>와 <strong>[2. 공무원 최종결재]</strong> 대기열에 자동 연동됩니다.
+            </p>
+
+            <form onsubmit="submitCitizenReport(event)" style="display: flex; flex-direction: column; gap: 10px;">
+              <div>
+                <label class="form-label">발견 권역</label>
+                <select class="form-control" id="report-district">
+                  <option value="동탄 북광장">동탄 북광장</option>
+                  <option value="향남2지구">향남2지구</option>
+                  <option value="병점동">병점동</option>
+                  <option value="진안동">진안동</option>
+                  <option value="반월동">반월동</option>
+                  <option value="화산동">화산동</option>
+                </select>
+              </div>
+              <div>
+                <label class="form-label">광고물 유형</label>
+                <select class="form-control" id="report-adtype">
+                  <option value="현수막">불법 현수막</option>
+                  <option value="에어라이트">무단 에어라이트(풍선간판)</option>
+                  <option value="입간판">보행방해 입간판</option>
+                </select>
+              </div>
+              <div>
+                <label class="form-label">상세 위치 (가상 주소 입력 가능)</label>
+                <input type="text" class="form-control" id="report-address" placeholder="예: 화성시 동탄대로 000 앞 횡단보도" />
+              </div>
+              <div>
+                <label class="form-label">광고물 문구 및 위험 상황</label>
+                <textarea rows="3" class="form-control" id="report-desc" placeholder="예: 횡단보도 시야를 가리는 대형 분양 현수막이 무단 게시되어 있습니다."></textarea>
+              </div>
+              <button type="submit" class="btn btn-emerald btn-block">
+                불법 광고물 신고 접수 (실시간 지도·결재열 연동)
+              </button>
+            </form>
+
+            <div id="report-success-box" style="display: none; margin-top: 12px; padding: 12px; border-radius: 8px; background: #ecfdf5; border: 1px solid #a7f3d0; font-size: 12px; color: #065f46;">
+              <div id="report-success-text" style="font-weight: 700;"></div>
+              <button class="link-btn" style="color: #047857; margin-top: 6px;" onclick="switchTab('dashboard')">
+                → 실시간 탐지 지도에서 방금 접수된 건 확인하기
+              </button>
+            </div>
+          </div>
+
+          <div style="margin-top: 16px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 11px; color: #94a3b8;">
+            한성대학교 공공행정트랙 캡스톤디자인 시연 프로토타입 · <a href="https://github.com/OST6035/1636059-OH-SUNG-TAEK" target="_blank" rel="noopener">GitHub 소스</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- AI 오탐지 반려 모달 -->
+  <div class="modal-backdrop" id="reject-modal">
+    <div class="modal-card">
+      <div style="font-size: 16px; font-weight: 800; color: var(--navy-900);">
+        AI 오탐지 반려 및 학습 데이터 환류
+      </div>
+      <p style="font-size: 12px; color: var(--slate-500); margin-top: 4px;">
+        선택하신 반려 사유는 AI 모델의 오탐지 방지 재학습 데이터로 전송됩니다.
+      </p>
+      <div style="margin-top: 12px;">
+        <label class="form-label">반려 사유 선택</label>
+        <select class="form-control" id="reject-reason-select">
+          <option value="적법 지정게시대 게시물 오인">적법 지정게시대 게시물 오인</option>
+          <option value="공공기관·선거 등 정당·공익 현수막">공공기관·선거 등 정당·공익 현수막</option>
+          <option value="OCR 전화번호·상호 인식 오류">OCR 전화번호·상호 인식 오류</option>
+          <option value="사유지 내 소규모 허용 간판">사유지 내 소규모 허용 간판</option>
+        </select>
+      </div>
+      <div style="margin-top: 16px; display: flex; justify-content: flex-end; gap: 8px;">
+        <button class="btn btn-outline" onclick="closeRejectModal()">취소</button>
+        <button class="btn btn-rose" onclick="confirmRejectCase()">반려 확정 및 학습 환류</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/js/common.js"></script>
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/store.js"></script>
+  <script src="assets/js/dashboard.js"></script>
+  <script src="assets/js/inspection.js"></script>
+  <script src="assets/js/autocall.js"></script>
+  <script src="assets/js/citizen.js"></script>
+  <script src="assets/js/main.js"></script>
+</body>
+</html>
